@@ -16,13 +16,18 @@ function findFiles(dir, pred, acc = []) {
   }
   return acc;
 }
+function copyOne(files, destination, label) {
+  if (!files.length) throw new Error(`Could not find ${label} in installed npm packages.`);
+  fs.copyFileSync(files[0], destination);
+}
 const modules = path.join(root, 'node_modules');
-const workers = findFiles(path.join(modules, 'tesseract.js'), p => /worker\.min\.js$/.test(p));
-if (workers[0]) fs.copyFileSync(workers[0], path.join(out, 'worker.min.js'));
+copyOne(findFiles(path.join(modules, 'tesseract.js'), p => /(^|[\\/])tesseract\.min\.js$/.test(p)), path.join(out, 'tesseract.min.js'), 'Tesseract browser library');
+copyOne(findFiles(path.join(modules, 'tesseract.js'), p => /(^|[\\/])worker\.min\.js$/.test(p)), path.join(out, 'worker.min.js'), 'Tesseract worker');
 const cores = findFiles(path.join(modules, 'tesseract.js-core'), p => /tesseract-core.*\.(wasm|js)(\.gz)?$/.test(p));
+if (!cores.length) throw new Error('Could not find Tesseract core assets in tesseract.js-core.');
 for (const f of cores) fs.copyFileSync(f, path.join(out, 'core', path.basename(f)));
 for (const [pkg, lang] of [['@tesseract.js-data/eng', 'eng'], ['@tesseract.js-data/guj', 'guj']]) {
   const files = findFiles(path.join(modules, pkg), p => /\.traineddata(\.gz)?$/.test(p));
-  for (const f of files) fs.copyFileSync(f, path.join(out, 'lang', `${lang}.traineddata${f.endsWith('.gz') ? '.gz' : ''}`));
+  copyOne(files, path.join(out, 'lang', `${lang}.traineddata${files[0]?.endsWith('.gz') ? '.gz' : ''}`), `${lang} language data`);
 }
-console.log('Copied available local OCR assets.');
+console.log('Copied local Tesseract.js, core, worker, and language assets.');
